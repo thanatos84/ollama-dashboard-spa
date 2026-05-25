@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ollama Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='fg' x1='0' y1='0' x2='64' y2='64'><stop offset='0%' stop-color='%2300d4ff'/><stop offset='100%' stop-color='%237b2fff'/></linearGradient><filter id='fs'><feDropShadow dx='0' dy='1' stdDeviation='1' flood-opacity='.3'/></filter></defs><rect rx='14' width='64' height='64' fill='url(%23fg)' filter='url(%23fs)'/><ellipse cx='22' cy='28' rx='6' ry='5' fill='white' opacity='.95'/><ellipse cx='42' cy='28' rx='6' ry='5' fill='white' opacity='.95'/><circle cx='22' cy='27' r='2.5' fill='%237b2fff'/><circle cx='42' cy='27' r='2.5' fill='%237b2fff'/><path d='M18 38 Q32 48 46 38' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' opacity='.9'/><ellipse cx='32' cy='28' rx='5' ry='6' fill='white' opacity='.85'/><circle cx='32' cy='27' r='2.5' fill='%237b2fff'/></svg>">
+<style>
+/* ═══════════ RESET ═══════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--border:#30363d;
+  --text:#c9d1d9;--muted:#8b949e;--accent:#58a6ff;--accent2:#7b2fff;
+  --green:#3fb950;--red:#f85149;--orange:#d2991d;--rad:8px;--rad-sm:6px;
+}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;overflow-x:hidden}
+
+/* ═══════════ HEADER ═══════════ */
+.header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:10px}
+.h-left{display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;background:linear-gradient(135deg,#00d4ff,#7b2fff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.logo svg{flex-shrink:0}
+.badge{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:600}
+.badge.ok{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.badge.err{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.h-right{display:flex;align-items:center;gap:10px}
+.svr{font-size:11px;color:var(--muted);font-family:'SF Mono','Fira Code',monospace;background:var(--bg);padding:4px 10px;border-radius:4px;border:1px solid var(--border);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn-icon{background:none;border:1px solid var(--border);color:var(--muted);border-radius:var(--rad-sm);padding:6px 8px;cursor:pointer;display:flex;align-items:center;gap:4px;font-size:12px;transition:.15s}
+.btn-icon:hover{color:var(--text);border-color:var(--muted)}
+
+/* ═══════════ SETTINGS MODAL ═══════════ */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rad);padding:24px;min-width:400px;max-width:90vw;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.modal h3{font-size:16px;margin-bottom:16px}
+.modal label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+.modal .row{display:flex;gap:8px;margin-bottom:16px}
+.modal .note{font-size:11px;color:var(--orange);margin-top:8px;padding:8px;background:rgba(210,153,29,.1);border-radius:var(--rad-sm);border:1px solid rgba(210,153,29,.2)}
+.btn{padding:8px 16px;border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:var(--rad-sm);font-size:13px;font-weight:500;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#30363d;border-color:#8b949e}
+.btn-p{background:linear-gradient(135deg,#1f6feb,#7b2fff);border-color:transparent;color:#fff}
+.btn-p:hover{opacity:.9}
+.btn-d{border-color:rgba(248,81,73,.4);color:var(--red)}
+.btn-d:hover{background:rgba(248,81,73,.1);border-color:var(--red)}
+.btn-sm{padding:4px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ═══════════ TABS ═══════════ */
+.tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);gap:0;overflow-x:auto}
+.tab{display:flex;align-items:center;gap:6px;padding:12px 18px;border:none;background:none;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;transition:.15s;border-bottom:2px solid transparent;white-space:nowrap}
+.tab:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab svg{flex-shrink:0;opacity:.7}
+.tab.active svg{opacity:1}
+
+/* ═══════════ CONTENT ═══════════ */
+.content{flex:1;padding:24px;max-width:1400px;width:100%;margin:0 auto}
+.panel{display:none}.panel.active{display:block}
+.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.panel-header h2{font-size:20px;font-weight:600}
+
+/* ═══════════ INPUTS ═══════════ */
+input,select,textarea{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:var(--rad-sm);padding:8px 12px;font-size:13px;font-family:inherit;transition:.15s;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(88,166,255,.15)}
+input[type="range"]{padding:0;height:4px;accent-color:var(--accent);cursor:pointer}
+input[type="checkbox"]{width:14px;height:14px;flex-shrink:0;accent-color:var(--accent);cursor:pointer}
+
+/* ═══════════ CARD GRID ═══════════ */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rad);padding:16px;transition:.15s}
+.card:hover{border-color:#8b949e}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.model-name{font-weight:600;font-size:15px;font-family:'SF Mono','Fira Code',monospace;color:var(--accent)}
+.model-name .tag{font-weight:400;color:var(--muted);font-size:12px}
+.card-meta{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.card-meta span{display:flex;align-items:center;gap:4px}
+.card-actions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.size-tag{font-size:11px;padding:2px 8px;border-radius:10px;background:rgba(88,166,255,.1);color:var(--accent);border:1px solid rgba(88,166,255,.2)}
+.badge-info{font-size:11px;padding:3px 9px;border-radius:10px;background:rgba(88,166,255,.1);color:var(--accent);border:1px solid rgba(88,166,255,.2);display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-weight:500}
+.badge-info.badge-params{background:rgba(123,47,255,.1);color:var(--accent2);border-color:rgba(123,47,255,.25)}
+.badge-info.badge-quant{background:rgba(210,153,29,.1);color:var(--orange);border-color:rgba(210,153,29,.25)}
+
+/* ═══════════ PROGRESS ═══════════ */
+.progress-box{margin-top:12px;padding:12px;background:var(--bg);border-radius:var(--rad-sm);border:1px solid var(--border);display:none}
+.progress-box.show{display:block}
+.progress-text{font-size:12px;color:var(--muted);margin-bottom:4px;font-family:'SF Mono','Fira Code',monospace}
+.progress-bar-wrap{height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:3px;transition:width .3s;width:0}
+
+/* ═══════════ CHAT ═══════════ */
+.chat-layout{display:grid;grid-template-columns:230px 1fr;gap:16px;height:calc(100vh - 200px);min-height:500px}
+.chat-side{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rad);padding:16px;display:flex;flex-direction:column;gap:14px}
+.chat-side h3,.chat-side h4{font-size:13px;font-weight:600}
+.chat-side label{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
+.chat-main{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rad);display:flex;flex-direction:column;overflow:hidden}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.chat-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:14px;gap:12px;opacity:.5}
+.msg{max-width:85%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{align-self:flex-end;background:linear-gradient(135deg,#1f6feb,#7b2fff);color:#fff;border-bottom-right-radius:4px}
+.msg.asm{align-self:flex-start;background:#21262d;border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg.streaming{border-left:2px solid var(--accent)}
+.chat-input-wrap{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border);align-items:flex-end}
+.chat-input-wrap textarea{flex:1;resize:none;min-height:40px;max-height:120px}
+.chat-input-wrap .btn{flex-shrink:0;height:40px}
+
+/* ═══════════ TABLE ═══════════ */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+th{font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+.model-tag{font-family:'SF Mono','Fira Code',monospace;color:var(--accent);font-weight:500}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.dot.live{background:var(--green);box-shadow:0 0 6px var(--green)}
+.dot.idle{background:var(--orange)}
+
+/* ═══════════ TOAST ═══════════ */
+.toast-ct{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column-reverse;gap:8px}
+.toast{background:var(--bg2);border:1px solid var(--border);padding:12px 16px;border-radius:var(--rad);font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.4);animation:slideIn .3s;max-width:400px;word-break:break-word}
+.toast.ok{border-left:3px solid var(--green)}
+.toast.er{border-left:3px solid var(--red)}
+.toast.in{border-left:3px solid var(--accent)}
+.toast.off{animation:slideOut .3s forwards}
+@keyframes slideIn{from{opacity:0;transform:translateX(100px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(100px)}}
+
+/* ═══════════ LOADING ═══════════ */
+.loading{text-align:center;padding:40px;color:var(--muted);font-size:14px}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ═══════════ RESPONSIVE ═══════════ */
+/* ═══════════ LIGHT THEME ═══════════ */
+body.light{--bg:#ffffff;--bg2:#f6f8fa;--bg3:#ebf0f4;--border:#d0d7de;--text:#24292f;--muted:#57606a;--accent:#0969da;--accent2:#8250df;--green:#1a7f37;--red:#cf222e;--orange:#9a6700}
+body.light .msg.asm{background:#f0f2f5}
+body.light .btn:hover{background:#e8eaed;border-color:#8c959f}
+body.light .toast{box-shadow:0 4px 12px rgba(0,0,0,.15)}
+body.light .badge.ok{background:rgba(26,127,55,.1)}
+body.light .badge.err{background:rgba(207,34,46,.1)}
+.content{flex:1;padding:24px;max-width:1400px;width:100%;margin:0 auto}
+/* ═══════════ CONFIRM MODAL ═══════════ */
+.confirm-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+/* ═══════════ QUEUE ═══════════ */
+.queue-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.queue-item{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--bg);border-radius:var(--rad-sm);border:1px solid var(--border);font-size:12px}
+.queue-item .q-status{font-size:10px;padding:2px 6px;border-radius:8px;font-weight:600}
+.q-pending{color:var(--muted);border:1px solid var(--border)}
+.q-running{color:var(--accent);border:1px solid var(--accent);background:rgba(88,166,255,.1)}
+.q-done{color:var(--green);border:1px solid var(--green);background:rgba(63,185,80,.1)}
+.q-error{color:var(--red);border:1px solid var(--red);background:rgba(248,81,73,.1)}
+/* ═══════════ CHAT META ═══════════ */
+.chat-meta{font-size:10px;color:var(--muted);margin-top:2px;opacity:.8}
+/* ═══════════ SHORTCUTS TABLE ═══════════ */
+.kbd{display:inline-block;padding:1px 6px;font-size:10px;font-family:'SF Mono','Fira Code',monospace;background:var(--bg);border:1px solid var(--border);border-radius:3px;margin:0 2px}
+/* ═══════════ COMPARE ═══════════ */
+.compare-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px}
+.compare-result{background:var(--bg);border:1px solid var(--border);border-radius:var(--rad-sm);padding:12px}
+.compare-result h4{font-size:13px;color:var(--accent);margin-bottom:6px;font-family:'SF Mono','Fira Code',monospace}
+.compare-result .c-time{font-size:10px;color:var(--muted);margin-bottom:6px}
+.compare-result pre{font-size:12px;white-space:pre-wrap;max-height:200px;overflow-y:auto;color:var(--text)}
+
+@media(max-width:768px){
+  .content{max-width:100%}
+  .chat-layout{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:400px}
+  .header{flex-direction:column;align-items:flex-start}
+  .h-right{width:100%}.svr{max-width:200px}
+  .tab{padding:10px 12px;font-size:11px}
+  .content{padding:12px}
+  .grid{grid-template-columns:1fr}
+  .modal{min-width:auto;width:95vw}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══════════ HEADER ═══════════ -->
+<header class="header">
+  <div class="h-left">
+    <h1 class="logo">
+      <svg width="24" height="24" viewBox="0 0 48 48"><defs><linearGradient id="lg" x1="0" y1="0" x2="48" y2="48"><stop offset="0%" stop-color="#00d4ff"/><stop offset="100%" stop-color="#7b2fff"/></linearGradient></defs><rect rx="12" width="48" height="48" fill="url(#lg)"/><text x="24" y="33" text-anchor="middle" font-size="24" font-family="sans-serif" font-weight="bold" fill="white">O</text></svg>
+      Ollama Dashboard
+    </h1>
+    <span class="badge" id="badge">Verificando...</span>
+  </div>
+  <div class="h-right">
+    <span class="svr" id="svrUrl">--</span>
+    <button class="btn-icon" onclick="toggleTheme()" title="Tema claro/oscuro">🌓</button>
+    <button class="btn-icon" onclick="openSettings()" title="Configurar servidor">⚙️ Servidor</button>
+    <button class="btn-icon" onclick="openConfigModal()" title="Importar/Exportar configuración">📤 Backup</button>
+  </div>
+</header><!-- ═══════════ SETTINGS MODAL ═══════════ -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h3>⚙️ Gestión de Servidores Ollama</h3>
+    <!-- Server selector -->
+    <label>Servidor actual:</label>
+    <div class="row">
+      <select id="serverSelect" style="flex:1"></select>
+      <button class="btn btn-sm" onclick="switchServer()">✅ Usar</button>
+      <button class="btn btn-sm btn-d" onclick="removeServer()">🗑</button>
+    </div>
+    <!-- Add new server -->
+    <label style="margin-top:12px">Añadir nuevo servidor:</label>
+    <div class="row">
+      <input type="text" id="newServerName" placeholder="Nombre (ej: Casa, Oficina)" style="flex:1">
+      <input type="text" id="newServerUrl" placeholder="http://IP:11434" style="flex:2">
+    </div>
+    <div class="row">
+      <button class="btn btn-p" onclick="addServer()" style="width:100%">➕ Añadir Servidor</button>
+    </div>
+    <div id="testResult" style="font-size:12px;margin-bottom:8px"></div>
+    <!-- Edit current -->
+    <label>Editar servidor seleccionado:</label>
+    <div class="row">
+      <input type="text" id="editServerName" placeholder="Nombre" style="flex:1">
+      <input type="text" id="editServerUrl" placeholder="URL" style="flex:2">
+      <button class="btn btn-sm" onclick="updateServer()">💾 Guardar</button>
+      <button class="btn btn-sm" onclick="testServer()">🔌 Probar</button>
+    </div>
+    <div class="note">⚠️ <strong>Importante:</strong> Cada servidor Ollama debe tener configurado <code>OLLAMA_ORIGINS=*</code> para permitir peticiones desde esta página.</div>
+    <button class="btn" onclick="closeSettings()" style="margin-top:12px;width:100%">Cerrar</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" style="min-width:340px">
+    <p id="confirmMsg" style="font-size:14px;margin-bottom:8px"></p>
+    <div class="confirm-btns">
+      <button class="btn btn-d" id="btnConfYes">Sí, eliminar</button>
+      <button class="btn" id="btnConfNo">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROLE MODAL -->
+<div class="modal-overlay" id="roleModal">
+  <div class="modal" style="min-width:420px">
+    <h3 id="roleModalTitle">Nuevo Rol</h3>
+    <input type="hidden" id="rId">
+    <label>Nombre:</label><input type="text" id="rName" placeholder="Ej: Programador Python">
+    <label style="margin-top:8px">Descripción:</label><input type="text" id="rDesc" placeholder="Breve descripción del rol">
+    <label style="margin-top:8px">System Prompt:</label><textarea id="rPrompt" rows="4" placeholder="Eres un experto en Python..." style="font-family:'SF Mono','Fira Code',monospace;font-size:11px"></textarea>
+    <div class="confirm-btns">
+      <button class="btn btn-p" id="btnRoleSave">💾 Guardar</button>
+      <button class="btn" onclick="closeRoleModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHATS MODAL -->
+<div class="modal-overlay" id="chatsModal">
+  <div class="modal" style="min-width:500px;max-height:70vh;overflow-y:auto">
+    <h3>📋 Historial de Chats</h3>
+    <div id="chatsList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="confirm-btns" style="margin-top:12px">
+      <button class="btn btn-d btn-sm" onclick="deleteAllChats()">🗑 Borrar Todo</button>
+      <button class="btn btn-sm" onclick="closeChatsModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIG MODAL -->
+<div class="modal-overlay" id="configModal">
+  <div class="modal" style="min-width:400px">
+    <h3>⚙️ Importar / Exportar Configuración</h3>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Exporta servidores, roles, chats y tema a un archivo JSON. Importa para restaurar.</p>
+    <div class="row"><button class="btn btn-p" onclick="exportConfig()" style="flex:1">📥 Exportar JSON</button></div>
+    <div class="row">
+      <input type="file" id="configFile" accept=".json" style="display:none" onchange="importConfig(event)">
+      <button class="btn" onclick="document.getElementById('configFile').click()" style="flex:1">📤 Importar JSON</button>
+    </div>
+    <div class="confirm-btns"><button class="btn btn-sm" onclick="closeConfigModal()">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- ═══════════ TABS ═══════════ -->
+<nav class="tabs">
+  <button class="tab active" data-tab="dashboard">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard
+  </button>
+  <button class="tab" data-tab="installed">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Instalados
+  </button>
+  <button class="tab" data-tab="install">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Instalar
+  </button>
+  <button class="tab" data-tab="chat">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Chat
+  </button>
+  <button class="tab" data-tab="active">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Activos
+  </button>
+  <button class="tab" data-tab="roles">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Roles
+  </button>
+  <button class="tab" data-tab="compare">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>Comparar
+  </button>
+  <button class="tab" data-tab="tools">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Herramientas
+  </button>
+  <button class="tab" data-tab="help">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Ayuda
+  </button>
+</nav>
+
+<!-- ═══════════ CONTENT ═══════════ -->
+<main class="content">
+
+  <!-- Panel: Dashboard -->
+  <section class="panel active" id="pnl-dashboard">
+    <div class="panel-header">
+      <h2>📊 Dashboard</h2>
+      <button class="btn btn-sm" onclick="refreshDashboard()">🔄 Actualizar Todo</button>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">
+      <!-- Server Status Card -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">🌐 Estado del Servidor</span></div>
+        <div class="card-meta" style="gap:8px;flex-direction:column;align-items:flex-start">
+          <div style="display:flex;align-items:center;gap:8px"><span class="dot" id="dashDot" style="width:12px;height:12px"></span><strong id="dashStatus">Verificando...</strong></div>
+          <span style="font-size:12px;color:var(--muted)">Servidor: <code id="dashServer">--</code></span>
+          <span style="font-size:12px;color:var(--muted)">Versión: <code id="dashVersion">--</code></span>
+        </div>
+      </div>
+      <!-- Models Summary Card -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">📦 Modelos</span></div>
+        <div class="card-meta" style="gap:12px;flex-direction:column;align-items:flex-start">
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:28px;font-weight:700;color:var(--accent)" id="dashInstalledCount">--</span><span style="font-size:13px;color:var(--muted)">instalados</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:28px;font-weight:700;color:var(--green)" id="dashActiveCount">--</span><span style="font-size:13px;color:var(--muted)">activos</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:28px;font-weight:700;color:var(--orange)" id="dashDiskUsed">--</span><span style="font-size:13px;color:var(--muted)">en disco</span></div>
+        </div>
+      </div>
+      <!-- Saved Data Card -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">💾 Datos Guardados</span></div>
+        <div class="card-meta" style="gap:12px;flex-direction:column;align-items:flex-start">
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:28px;font-weight:700;color:var(--accent2)" id="dashChatsCount">--</span><span style="font-size:13px;color:var(--muted)">chats guardados</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:28px;font-weight:700;color:var(--accent2)" id="dashRolesCount">--</span><span style="font-size:13px;color:var(--muted)">roles</span></div>
+        </div>
+      </div>
+      <!-- Active Models List Card -->
+      <div class="card" style="grid-column:span 2">
+        <div class="card-head"><span class="model-name">⚡ Modelos Activos Ahora</span></div>
+        <div class="card-meta" style="flex-direction:column;align-items:flex-start">
+          <div id="dashActiveList" style="font-size:13px;line-height:1.8;width:100%"><span style="color:var(--muted)">Cargando...</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panel: Installed Models -->
+  <section class="panel" id="pnl-installed">
+    <div class="panel-header">
+      <h2>📦 Modelos Instalados</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm btn-p" id="updateAllBtn" onclick="updateAllModels()">🔄 Actualizar Todos</button>
+        <button class="btn btn-sm" onclick="loadInstalled()">🔄 Refrescar</button>
+      </div>
+    </div>
+    <div class="grid" id="installedList"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+  </section>
+
+  <!-- Panel: Install -->
+  <section class="panel" id="pnl-install">
+    <div class="panel-header"><h2>⬇ Instalar Modelos</h2></div>
+    <!-- Ollama Library -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head"><span class="model-name">🦙 Instalar desde Ollama</span></div>
+      <div class="card-meta">
+        <input type="text" id="pullInput" placeholder="Nombre del modelo (ej: llama3.2:3b)" style="margin-bottom:4px">
+        <div style="display:flex;gap:8px;margin-bottom:4px">
+          <input type="text" id="multiPullInput" placeholder="O varios separados por coma (ej: llama3.2:3b, qwen2.5:7b, mistral)" style="flex:1">
+          <button class="btn btn-sm" id="queueBtn" onclick="addToQueue()">📋 Encolar</button>
+        </div>
+        <div class="progress-box" id="progressBox" style="width:100%">
+          <div class="progress-text" id="progressStatus">Conectando...</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar"></div></div>
+        </div>
+        <div class="queue-list" id="queueList"></div>
+        <div id="updateSummary" style="display:none;margin-top:8px;padding:10px;background:var(--bg);border-radius:var(--rad-sm);border:1px solid var(--border);font-size:12px;line-height:1.6"></div>
+      </div>
+      <div class="card-actions"><button class="btn btn-p" id="pullBtn">⬇ Instalar desde Ollama</button></div>
+    </div>
+    <!-- HuggingFace -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head"><span class="model-name">🤗 Instalar desde HuggingFace</span></div>
+      <div class="card-meta">
+        <input type="text" id="hfInput" placeholder="huggingface.co/usuario/modelo (ej: huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF)" style="margin-bottom:8px">
+        <small style="font-size:10px;color:var(--muted);margin-bottom:4px;display:block">El repo debe contener archivos GGUF. También acepta formato corto: usuario/modelo</small>
+        <div class="progress-box" id="progressBoxHF" style="width:100%">
+          <div class="progress-text" id="progressStatusHF">Conectando...</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBarHF"></div></div>
+        </div>
+      </div>
+      <div class="card-actions"><button class="btn btn-p" id="hfPullBtn">⬇ Instalar desde HuggingFace</button></div>
+    </div>
+    <!-- Local GGUF (server path) -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head"><span class="model-name">📁 Cargar GGUF Local (servidor)</span></div>
+      <div class="card-meta">
+        <input type="text" id="ggufModelName" placeholder="Nombre para el modelo (ej: mi-modelo:latest)" style="margin-bottom:4px">
+        <input type="text" id="ggufPath" placeholder="Ruta absoluta al .gguf en el servidor (ej: /home/user/models/model.gguf)" style="margin-bottom:4px">
+        <textarea id="ggufModelfile" rows="3" placeholder="FROM /ruta/modelo.gguf&#10;SYSTEM Eres un asistente útil&#10;PARAMETER temperature 0.7" style="margin-bottom:4px;font-family:'SF Mono','Fira Code',monospace;font-size:11px"></textarea>
+        <div class="progress-box" id="ggufProgressBox" style="width:100%">
+          <div class="progress-text" id="ggufProgressStatus">Creando modelo...</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="ggufProgressBar"></div></div>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-sm" id="ggufAutofillBtn">📝 Autocompletar Modelfile</button>
+        <button class="btn btn-p" id="ggufLoadBtn">📁 Crear desde GGUF</button>
+      </div>
+      <small style="font-size:10px;color:var(--orange);margin-top:4px;display:block">⚠️ La ruta es en el sistema de archivos del <strong>servidor Ollama</strong>, no en tu PC local.</small>
+    </div>
+    <!-- Upload GGUF from PC -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head"><span class="model-name">📤 Subir GGUF desde tu PC</span></div>
+      <div class="card-meta">
+        <input type="text" id="uploadModelName" placeholder="Nombre para el modelo (ej: mi-modelo:latest)" style="margin-bottom:4px">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+          <input type="file" id="ggufFileInput" accept=".gguf" style="flex:1" onchange="onGgufFileSelected()">
+          <button class="btn btn-sm" id="ggufUploadBtn" onclick="uploadGguf()" disabled>📤 Subir y Crear</button>
+        </div>
+        <small style="font-size:10px;color:var(--muted);display:block;margin-bottom:4px">Selecciona un archivo .gguf de tu PC. Se calculará SHA256 y se subirá a Ollama vía <code>/api/blobs</code>. Máximo ~200MB. Sin servidor externo.</small>
+        <div class="progress-box" id="uploadProgressBox" style="width:100%">
+          <div class="progress-text" id="uploadProgressStatus">Listo</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="uploadProgressBar"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panel: Chat -->
+  <section class="panel" id="pnl-chat">
+    <div class="chat-layout">
+      <div class="chat-side">
+        <h3>🤖 Modelo</h3>
+        <select id="chatModel"><option value="">-- Selecciona --</option></select>
+        <h4>🎭 Rol</h4>
+        <select id="chatRole"><option value="">-- Sin rol --</option></select>
+        <div>
+          <h4>Parámetros</h4>
+          <label>Temperatura: <span id="tempVal">0.7</span></label>
+          <input type="range" id="temp" min="0" max="2" step="0.1" value="0.7">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="btn btn-sm" onclick="saveChat()" style="width:100%">💾 Guardar Chat</button>
+          <button class="btn btn-sm" onclick="openChatsModal()" style="width:100%">📋 Historial</button>
+          <button class="btn btn-sm" onclick="exportChat()" style="width:100%">📥 Exportar .md</button>
+          <button class="btn btn-sm" onclick="clearChat()" style="width:100%">🗑 Limpiar Chat</button>
+        </div>
+      </div>
+      <div class="chat-main">
+        <div class="chat-msgs" id="chatMsgs">
+          <div class="chat-empty">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".3"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            <p>Selecciona un modelo y escribe un mensaje</p>
+          </div>
+        </div>
+        <div class="chat-input-wrap">
+          <textarea id="chatInput" placeholder="Escribe tu mensaje..." rows="2"></textarea>
+          <button class="btn btn-p" id="sendBtn" disabled>Enviar</button>
+          <button class="btn btn-sm btn-d" id="stopBtn" onclick="stopChat()" disabled style="display:none">⏹</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panel: Active Models -->
+  <section class="panel" id="pnl-active">
+    <div class="panel-header">
+      <h2>📊 Modelos Activos (ollama ps)</h2>
+      <button class="btn btn-sm" onclick="loadActive()">🔄 Actualizar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Modelo</th><th>ID</th><th>Tamaño</th><th>VRAM</th><th>Parámetros</th><th>Expira</th><th>Acción</th></tr></thead>
+        <tbody id="activeList"><tr><td colspan="7" class="loading"><span class="spinner"></span>Cargando...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Panel: Roles -->
+  <section class="panel" id="pnl-roles">
+    <div class="panel-header">
+      <h2>👤 Roles</h2>
+      <button class="btn btn-sm btn-p" onclick="editRole()">+ Nuevo Rol</button>
+    </div>
+    <div class="grid" id="rolesList"><div class="loading">No hay roles. Crea uno con "+ Nuevo Rol".</div></div>
+  </section>
+
+  <!-- Panel: Compare -->
+  <section class="panel" id="pnl-compare">
+    <div class="panel-header"><h2>⚖️ Comparar Modelos</h2></div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-head"><span class="model-name">Modelos a comparar</span></div>
+      <div class="card-meta" style="flex-direction:column;align-items:flex-start">
+        <div id="compareChecks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-bottom:8px;width:100%"></div>
+        <textarea id="comparePrompt" rows="3" placeholder="Prompt para todos los modelos..." style="margin-bottom:4px"></textarea>
+        <small style="font-size:10px;color:var(--muted)">Se ejecutará el mismo prompt contra cada modelo seleccionado con /api/generate (no-streaming)</small>
+      </div>
+      <div class="card-actions"><button class="btn btn-p" id="compareBtn" onclick="runCompare()">⚖️ Comparar</button></div>
+    </div>
+    <div class="compare-grid" id="compareResults"></div>
+  </section>
+
+  <!-- Panel: Help -->
+  <section class="panel" id="pnl-help">
+    <div class="panel-header"><h2>❓ Ayuda — Guía de Uso</h2></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px">
+      <div class="card"><div class="card-head"><span class="model-name">📊 Dashboard</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>Panel principal que muestra el <strong>estado del servidor</strong>, nº de modelos instalados/activos, espacio en disco ocupado, y chats/roles guardados. También lista los modelos activos con botón Parar.</p><p><strong>Auto-refresh:</strong> cada 15s en Dashboard, 10s en Activos.</p><p><strong>Actualizar Todo:</strong> descarga la última versión de cada modelo secuencialmente.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">📦 Instalados</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>Lista de modelos instalados con <strong>nombre, tamaño, parámetros, cuantización</strong> y fecha de modificación.</p><p>Acciones por modelo: <strong>💬 Chat</strong> (va a la pestaña Chat), <strong>🔄 Actualizar</strong> (repull), <strong>🗑 Eliminar</strong>.</p><p>Botón <strong>Actualizar Todos</strong> para repull secuencial con resumen final.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">⬇ Instalar</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>4 formas de instalar modelos:</p><ul style="padding-left:16px"><li><strong>Ollama:</strong> pull por nombre (<code>llama3.2:3b</code>). Puedes encolar varios separados por coma.</li><li><strong>HuggingFace:</strong> busca repos GGUF por URL o ID.</li><li><strong>GGUF servidor:</strong> desde ruta absoluta en el servidor.</li><li><strong>GGUF desde PC:</strong> sube un archivo .gguf local usando SHA256 + <code>/api/blobs</code>.</li></ul></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">💬 Chat</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>Chat streaming con cualquier modelo. <strong>Ctrl+Enter</strong> para enviar, <strong>⏹ Detener</strong> con AbortController.</p><p>Selector de <strong>Rol</strong> que inyecta un system prompt. <strong>💾 Guardar</strong> conversaciones, <strong>📋 Historial</strong> para cargar/borrar, <strong>📥 Exportar</strong> a Markdown.</p><p>Tras cada respuesta: duración y tokens generados.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">👤 Roles</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>CRUD de roles con <strong>nombre, descripción y system prompt</strong>. Se guardan en <code>localStorage</code> del navegador.</p><p>El rol seleccionado en Chat se envía como mensaje <code>system</code> al inicio de la conversación.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">⚖️ Comparar Modelos</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>Ejecuta el mismo prompt contra <strong>varios modelos en paralelo</strong> con <code>/api/generate</code> no-streaming.</p><p>Muestra resultados lado a lado con <strong>tiempo de respuesta y tokens</strong> para comparar rendimiento.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">🔧 Herramientas</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><ul style="padding-left:16px"><li><strong>Info Modelo:</strong> detalles técnicos vía <code>/api/show</code>.</li><li><strong>Copiar:</strong> duplica un modelo local.</li><li><strong>Crear Modelfile:</strong> nuevo modelo desde FROM + SYSTEM + PARAMETER.</li><li><strong>Embeddings:</strong> vector numérico para búsqueda semántica.</li><li><strong>Push:</strong> publicar en ollama.com.</li><li><strong>Completion:</strong> generar texto sin historial de chat.</li></ul></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">⚙️ Servidores</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>Gestión multi-servidor desde el modal ⚙️ <strong>Servidor</strong> en el header. Añade, edita, elimina y cambia de servidor.</p><p>Cada servidor debe tener <strong><code>OLLAMA_ORIGINS=*</code></strong> para permitir CORS.</p><p>Configuración guardada en <code>localStorage</code> → <code>ollama_servers</code>.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">📤 Backup — Exportar/Importar</span></div><div class="card-meta" style="flex-direction:column;gap:4px;font-size:12px;line-height:1.7"><p>El botón <strong>📤 Backup</strong> en el header abre el modal de importar/exportar configuración.</p><p><strong>Exportar:</strong> descarga un <code>.json</code> con servidores, roles, chats y tema.</p><p><strong>Importar:</strong> restaura desde un <code>.json</code> previamente exportado. Útil para migrar entre navegadores o hacer backups.</p><p style="margin-top:4px;color:var(--orange)">💡 Tip: Al abrir el dashboard en otro navegador, las conversaciones y roles no aparecen (se guardan en localStorage local). Usa Exportar → Importar para transferirlos.</p></div></div>
+      <div class="card"><div class="card-head"><span class="model-name">⌨️ Atajos de Teclado</span></div><div class="card-meta" style="flex-direction:column;gap:6px;font-size:12px;line-height:1.7">
+        <div><span class="kbd">Ctrl+1</span> Dashboard</div><div><span class="kbd">Ctrl+2</span> Instalados</div>
+        <div><span class="kbd">Ctrl+3</span> Instalar</div><div><span class="kbd">Ctrl+4</span> Chat</div>
+        <div><span class="kbd">Ctrl+5</span> Activos</div><div><span class="kbd">Ctrl+6</span> Roles</div>
+        <div><span class="kbd">Ctrl+7</span> Comparar</div><div><span class="kbd">Ctrl+8</span> Herramientas</div>
+        <div><span class="kbd">Ctrl+9</span> Ayuda</div><div><span class="kbd">Ctrl+Enter</span> Enviar chat</div>
+        <div><span class="kbd">Ctrl+Shift+T</span> Cambiar tema</div><div><span class="kbd">Esc</span> Cerrar modales</div>
+      </div></div>
+      <div class="card"><div class="card-head"><span class="model-name">💾 Dónde se guardan los datos</span></div><div class="card-meta" style="flex-direction:column;gap:6px;font-size:12px;line-height:1.7">
+        <p>Toda la persistencia usa <strong><code>localStorage</code></strong> del navegador:</p>
+        <ul style="padding-left:16px">
+          <li><code>ollama_servers</code> — lista de servidores</li>
+          <li><code>ollama_current_server</code> — índice del servidor activo</li>
+          <li><code>ollama_roles</code> — roles (nombre, desc, system prompt)</li>
+          <li><code>ollama_chats</code> — conversaciones guardadas</li>
+          <li><code>ollama_theme</code> — tema (light/dark)</li>
+        </ul>
+        <p style="margin-top:4px;color:var(--orange)">⚠️ Los datos se pierden si limpias el almacenamiento del navegador. Usa <strong>⚙️ Importar/Exportar</strong> para hacer backup.</p>
+        <p><strong>Exportar:</strong> genera un archivo <code>.json</code> con servidores, roles, chats y tema.<br><strong>Importar:</strong> restaura desde un <code>.json</code> previamente exportado.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- Panel: Tools -->
+  <section class="panel" id="pnl-tools">
+    <div class="panel-header"><h2>🔧 Herramientas</h2></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(350px,1fr))">
+      <!-- Model Info -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">🔬 Info de Modelo</span></div>
+        <div class="card-meta">
+          <select id="showModelSelect" style="margin-bottom:4px"><option value="">-- Modelo --</option></select>
+          <small style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Muestra todos los detalles técnicos de un modelo: arquitectura, familia, número de parámetros, capas, formato, contexto máximo, etc.</small>
+          <small style="font-size:10px;color:var(--accent);display:block;margin-bottom:4px">Ejemplo: Selecciona <code>llama3.2:3b</code> → verás <code>family: llama, parameter_size: 3B, quantization: Q4_K_M</code></small>
+          <pre id="showModelInfo" style="font-size:11px;color:var(--muted);max-height:200px;overflow-y:auto;white-space:pre-wrap"></pre>
+        </div>
+        <div class="card-actions"><button class="btn btn-sm btn-p" onclick="showModelInfo()">Ver Info</button></div>
+      </div>
+      <!-- Copy Model -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">📋 Copiar Modelo</span></div>
+        <div class="card-meta">
+          <input type="text" id="copySrc" placeholder="Modelo origen" style="margin-bottom:4px">
+          <input type="text" id="copyDst" placeholder="Modelo destino">
+          <small style="font-size:11px;color:var(--muted);display:block;margin-top:4px">Duplica un modelo local con otro nombre. No ocupa el doble de espacio (copia ligera por referencia).</small>
+          <small style="font-size:10px;color:var(--accent);display:block;margin-top:2px">Ejemplo: Origen <code>llama3.2:3b</code> → Destino <code>llama3.2:backup</code></small>
+        </div>
+        <div class="card-actions"><button class="btn btn-sm btn-p" onclick="copyModel()">Copiar</button></div>
+      </div>
+      <!-- Create Model -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">🆕 Crear Modelo (Modelfile)</span></div>
+        <div class="card-meta">
+          <input type="text" id="createName" placeholder="Nombre del modelo" style="margin-bottom:4px">
+          <textarea id="createModelfile" rows="3" placeholder="FROM llama3.2\nSYSTEM Eres un asistente útil\nPARAMETER temperature 0.7" style="margin-bottom:4px;font-family:'SF Mono','Fira Code',monospace;font-size:11px"></textarea>
+          <small style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Crea un modelo personalizado a partir de un Modelfile. Puedes definir un prompt de sistema, ajustar temperatura, contexto, y más.</small>
+          <small style="font-size:10px;color:var(--accent);display:block;margin-bottom:4px">Ejemplo: <code>FROM llama3.2\nSYSTEM Eres un experto en Python\nPARAMETER temperature 0.3</code> → Nombre: <code>python-expert</code></small>
+          <pre id="createResult" style="font-size:11px;color:var(--muted);max-height:100px;overflow-y:auto"></pre>
+        </div>
+        <div class="card-actions"><button class="btn btn-sm btn-p" onclick="createModel()">Crear</button></div>
+      </div>
+      <!-- Embeddings -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">🧮 Embeddings</span></div>
+        <div class="card-meta">
+          <select id="embModel" style="margin-bottom:4px"><option value="">-- Modelo --</option></select>
+          <textarea id="embText" rows="2" placeholder="Texto para generar embedding..." style="margin-bottom:4px"></textarea>
+          <small style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Convierte texto en un vector numérico (embedding). Se usa para búsqueda semántica, RAG, clustering, y comparación de textos.</small>
+          <small style="font-size:10px;color:var(--accent);display:block;margin-bottom:4px">Ejemplo: Texto <code>Hola mundo</code> → <code>[0.0123, -0.0456, 0.0789, ...]</code> (vector de floats)</small>
+          <pre id="embResult" style="font-size:10px;color:var(--muted);max-height:100px;overflow-y:auto"></pre>
+        </div>
+        <div class="card-actions"><button class="btn btn-sm btn-p" onclick="getEmbeddings()">Generar</button></div>
+      </div>
+      <!-- Push Model -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">📤 Publicar Modelo (Push)</span></div>
+        <div class="card-meta">
+          <select id="pushModel" style="margin-bottom:4px"><option value="">-- Modelo --</option></select>
+          <input type="text" id="pushDest" placeholder="Destino (user/modelo:tag en ollama.com)" style="margin-bottom:4px">
+          <small style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Sube un modelo local a tu cuenta de ollama.com para compartirlo. Requiere haber ejecutado <code>ollama login</code> en el servidor.</small>
+          <small style="font-size:10px;color:var(--accent);display:block;margin-bottom:4px">Ejemplo: Origen <code>mi-modelo:latest</code> → Destino <code>usuario/mi-modelo:v1</code></small>
+          <pre id="pushResult" style="font-size:11px;color:var(--muted);max-height:100px;overflow-y:auto"></pre>
+        </div>
+        <div class="card-actions"><button class="btn btn-sm btn-p" onclick="pushModel()">📤 Publicar</button></div>
+      </div>
+      <!-- Generate Completion -->
+      <div class="card">
+        <div class="card-head"><span class="model-name">✍️ Generar Texto (Completion)</span></div>
+        <div class="card-meta">
+          <select id="genModel" style="margin-bottom:4px"><option value="">-- Modelo --</option></select>
+          <textarea id="genPrompt" rows="3" placeholder="Escribe tu prompt..." style="margin-bottom:4px"></textarea>
+          <small style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Genera texto a partir de un prompt simple, sin historial de chat. Ideal para pruebas rápidas, completar frases, traducir, resumir, etc.</small>
+          <small style="font-size:10px;color:var(--accent);display:block;margin-bottom:4px">Ejemplo: Prompt <code>Explica qué es un LLM en dos frases</code> → respuesta generada en tiempo real</small>
+          <pre id="genResult" style="font-size:13px;color:var(--text);max-height:200px;overflow-y:auto;white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:var(--rad-sm)"></pre>
+          <div class="progress-box" id="genProgressBox" style="width:100%;margin-top:4px">
+            <div class="progress-text" id="genProgressStatus">Generando...</div>
+          </div>
+        </div>
+        <div class="card-actions"><button class="btn btn-sm btn-p" id="genBtn" onclick="generateCompletion()">✍️ Generar</button></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+</div>
+
+
+
+<!-- ═══════════ TOAST CONTAINER ═══════════ -->
+<div class="toast-ct" id="toasts"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// STATE - Multi-server
+// ═══════════════════════════════════════════
+let SERVERS = JSON.parse(localStorage.getItem('ollama_servers')||'[{"name":"Default","url":"http://localhost:11434"}]');
+let currentServerIdx = parseInt(localStorage.getItem('ollama_current_server')||'0');
+if(currentServerIdx>=SERVERS.length)currentServerIdx=0;
+let OLLAMA = SERVERS[currentServerIdx]?.url||'http://localhost:11434';
+let installed = [];
+let chatModel = '';
+let chatMsgs = [];
+let isPulling = false;
+let ggufLoading = false;
+let activeTab = 'dashboard';
+let abortCtrl = null;
+let chatStartTime = 0;
+let queue = [];
+let isQueueRunning = false;
+let ROLES = JSON.parse(localStorage.getItem('ollama_roles')||'[]');
+let CHATS = JSON.parse(localStorage.getItem('ollama_chats')||'[]');
+
+document.getElementById('svrUrl').textContent = (SERVERS[currentServerIdx]?.name||'?')+' — '+OLLAMA;
+
+// ═══════════════════════════════════════════
+// MULTI-SERVER MANAGEMENT
+// ═══════════════════════════════════════════
+function saveServers(){localStorage.setItem('ollama_servers',JSON.stringify(SERVERS));localStorage.setItem('ollama_current_server',currentServerIdx)}
+function refreshServerUI(){
+  OLLAMA=SERVERS[currentServerIdx]?.url||'http://localhost:11434';
+  document.getElementById('svrUrl').textContent=(SERVERS[currentServerIdx]?.name||'?')+' — '+OLLAMA;
+  updateServerSelects();
+}
+function updateServerSelects(){
+  const s=document.getElementById('serverSelect');if(!s)return;
+  s.innerHTML=SERVERS.map((sv,i)=>`<option value="${i}"${i===currentServerIdx?' selected':''}>${esc(sv.name)} — ${esc(sv.url)}</option>`).join('');
+  const es=document.getElementById('editServerName');if(es){es.value=SERVERS[currentServerIdx]?.name||''}
+  const eu=document.getElementById('editServerUrl');if(eu){eu.value=SERVERS[currentServerIdx]?.url||''}
+}
+function switchServer(){
+  const idx=parseInt(document.getElementById('serverSelect').value);
+  if(isNaN(idx)||idx===currentServerIdx)return;
+  currentServerIdx=idx;saveServers();refreshServerUI();
+  isPulling=false;ggufLoading=false;
+  document.getElementById('pullBtn').disabled=false;document.getElementById('hfPullBtn').disabled=false;document.getElementById('ggufLoadBtn').disabled=false;
+  const sum=document.getElementById('updateSummary');if(sum){sum.style.display='none';sum.innerHTML=''}
+  chatMsgs=[];chatModel='';document.getElementById('sendBtn').disabled=true;
+  document.getElementById('chatMsgs').innerHTML='<div class="chat-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".3"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><p>Selecciona un modelo y escribe</p></div>';
+  toast('Servidor: '+SERVERS[currentServerIdx].name,'ok');
+  checkStatus();loadInstalled();loadActive();updateSelects();
+}
+function addServer(){
+  const name=document.getElementById('newServerName').value.trim();
+  const url=document.getElementById('newServerUrl').value.trim().replace(/\/+$/,'');
+  if(!name||!url){toast('Rellena nombre y URL','er');return}
+  SERVERS.push({name,url});currentServerIdx=SERVERS.length-1;saveServers();refreshServerUI();
+  document.getElementById('newServerName').value='';document.getElementById('newServerUrl').value='';
+  toast('Servidor añadido: '+name,'ok');
+  checkStatus();loadInstalled();loadActive();updateSelects();
+}
+async function testServer(){
+  const url=document.getElementById('editServerUrl').value.trim().replace(/\/+$/,'');
+  const el=document.getElementById('testResult');
+  if(!url){el.innerHTML='<span style="color:var(--orange)">⚠️ Introduce una URL</span>';return}
+  el.innerHTML='<span class="spinner"></span> Probando...';
+  try{const r=await fetch(url+'/api/tags');if(r.ok){const d=await r.json();el.innerHTML='<span style="color:var(--green)">✅ Conectado — '+(d.models||[]).length+' modelos</span>'}else{el.innerHTML='<span style="color:var(--red)">❌ Error HTTP '+r.status+'</span>'}}
+  catch(e){el.innerHTML='<span style="color:var(--red)">❌ '+esc(e.message)+'</span>'}
+}
+async function removeServer(){
+  if(SERVERS.length<=1){toast('No puedes eliminar el único servidor','er');return}
+  const ok=await customConfirm('¿Eliminar "'+SERVERS[currentServerIdx].name+'"?','Sí, eliminar');
+  if(!ok)return;
+  SERVERS.splice(currentServerIdx,1);
+  if(currentServerIdx>=SERVERS.length)currentServerIdx=SERVERS.length-1;
+  saveServers();refreshServerUI();
+  toast('Servidor eliminado','ok');
+  checkStatus();loadInstalled();loadActive();updateSelects();
+}
+function updateServer(){
+  const name=document.getElementById('editServerName').value.trim();
+  const url=document.getElementById('editServerUrl').value.trim().replace(/\/+$/,'');
+  if(!name||!url){toast('Rellena nombre y URL','er');return}
+  SERVERS[currentServerIdx]={name,url};saveServers();refreshServerUI();
+  OLLAMA=url;toast('Servidor actualizado: '+name,'ok');
+  checkStatus();loadInstalled();loadActive();updateSelects();
+}
+function openSettings(){document.getElementById('settingsModal').classList.add('show');updateServerSelects()}
+function closeSettings(){document.getElementById('settingsModal').classList.remove('show')}
+document.getElementById('settingsModal').addEventListener('click',function(e){if(e.target===this)closeSettings()});
+
+
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+function apiUrl(path){return OLLAMA+path}
+async function apiGet(path){
+  const r=await fetch(apiUrl(path));
+  if(!r.ok)throw new Error(`HTTP ${r.status} ${r.statusText}`);
+  return r.json();
+}
+async function apiPost(path,body){
+  const r=await fetch(apiUrl(path),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(`HTTP ${r.status} ${r.statusText}`);
+  return r.json();
+}
+async function apiDelete(path,body){
+  const r=await fetch(apiUrl(path),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const t=await r.text();throw new Error(`HTTP ${r.status} ${t||r.statusText}`)}
+  try{return await r.json()}catch{return{}}
+}
+function apiStream(path,body,onData,onDone,onErr,signal){
+  const opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  if(signal)opts.signal=signal;
+  fetch(apiUrl(path),opts)
+  .then(async r=>{
+    if(!r.ok){onErr(new Error(`HTTP ${r.status}`));return}
+    const reader=r.body.getReader(),decoder=new TextDecoder();
+    let buf='';
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      buf+=decoder.decode(value,{stream:true});
+      const lines=buf.split('\n');buf=lines.pop()||'';
+      for(const l of lines){if(!l.trim())continue;try{onData(JSON.parse(l))}catch{}}
+    }
+    if(buf.trim()){try{onData(JSON.parse(buf))}catch{}}
+    onDone();
+  }).catch(e=>{if(e.name!=='AbortError')onErr(e)});
+}
+function toast(msg,type='in'){
+  const ct=document.getElementById('toasts');
+  const el=document.createElement('div');
+  el.className='toast '+(type==='ok'?'ok':type==='er'?'er':'in');
+  el.textContent=msg;ct.appendChild(el);
+  setTimeout(()=>{el.classList.add('off');setTimeout(()=>el.remove(),300)},8000);
+}
+function fmtSize(b){
+  if(!b||b===0)return '0 B';
+  const u=['B','KB','MB','GB','TB'];let i=0,s=b;
+  while(s>=1024&&i<u.length-1){s/=1024;i++}
+  return s.toFixed(i===0?0:1)+' '+u[i];
+}
+function timeAgo(d){
+  if(!d)return '—';const dt=new Date(d),n=new Date();
+  const diff=Math.floor((n-dt)/1000);
+  if(diff<60)return 'ahora';
+  if(diff<3600)return Math.floor(diff/60)+'min';
+  if(diff<86400)return Math.floor(diff/3600)+'h';
+  return Math.floor(diff/86400)+'d';
+}
+function esc(s){if(!s)return'';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+
+function parseModelDetails(fullName){
+  const tag=(fullName.split(':')[1]||'').toLowerCase();
+  let params='',quant='';
+  // Parameter count: 0.5b, 1b, 1.5b, 3b, 7b, 8b, 13b, 34b, 70b, 405b, etc.
+  const pm=tag.match(/(\d+\.?\d*)\s*[bB]/);
+  if(pm)params=pm[1].toUpperCase()+'B';
+  // Quantization: q4_0, q4_K_M, q5_1, q8_0, fp16, f16, fp32, f32, int8, int4
+  const qm=tag.match(/(q\d+[_.]\d+|q\d+[_.][kK][_.]\w+|q\d+|fp16|fp32|f16|f32|int8|int4)/i);
+  if(qm)quant=qm[1].toUpperCase();
+  return{params,quant};
+}
+
+function fmtDate(d){
+  if(!d)return'—';
+  const dt=new Date(d);
+  const iso=dt.toISOString().slice(0,10);
+  const rel=timeAgo(d);
+  return`<span title="${iso}">${rel}</span>`;
+}
+
+// ═══════════════════════════════════════════
+// STATUS
+// ═══════════════════════════════════════════
+async function checkStatus(){
+  const b=document.getElementById('badge');
+  try{
+    const r=await fetch(apiUrl('/api/tags'));
+    if(r.ok){b.textContent='Conectado';b.className='badge ok'}
+    else{b.textContent='Error '+r.status;b.className='badge err'}
+  }catch(e){
+    b.textContent='Desconectado';b.className='badge err';
+    if(e.message.includes('Failed to fetch')||e.message.includes('NetworkError'))
+      console.warn('⚠️ Posible error CORS. Asegúrate de que el servidor Ollama tenga OLLAMA_ORIGINS=*');
+  }
+}
+
+// ═══════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    activeTab=t.dataset.tab;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('pnl-'+activeTab).classList.add('active');
+    if(activeTab==='dashboard')refreshDashboard();
+    if(activeTab==='installed')loadInstalled();
+    if(activeTab==='active')loadActive();
+    if(activeTab==='roles'){renderRoles();updateChatRoleSelect()}
+    if(activeTab==='compare'){renderCompareChecks();updateSelects()}
+    if(activeTab==='install')updateSelects();
+    if(activeTab==='tools')updateToolSelects();
+  });
+});
+
+// ═══════════════════════════════════════════
+// INSTALLED MODELS
+// ═══════════════════════════════════════════
+async function loadInstalled(){
+  const el=document.getElementById('installedList');
+  el.innerHTML='<div class="loading"><span class="spinner"></span>Cargando...</div>';
+  try{
+    const d=await apiGet('/api/tags');
+    installed=d.models||[];
+    renderInstalled();
+    updateSelects();
+  }catch(e){
+    el.innerHTML=`<div class="loading" style="color:var(--red)">Error: ${esc(e.message)}</div>`;
+    if(e.message.includes('Failed to fetch'))
+      el.innerHTML+=`<div class="loading" style="font-size:12px;color:var(--orange);margin-top:8px">⚠️ ¿Tiene el servidor <code>OLLAMA_ORIGINS=*</code>? Configúralo en el icono ⚙️</div>`;
+  }
+}
+
+function renderInstalled(){
+  const el=document.getElementById('installedList');
+  if(!installed.length){el.innerHTML='<div class="loading">No hay modelos instalados. Ve a la pestaña "Instalar".</div>';return}
+  el.innerHTML=installed.map(m=>{
+    const full=m.name||m.model||'?';
+    const parts=full.split(':');const nm=parts[0];const tg=parts[1]||'latest';
+    const det=parseModelDetails(full);
+    let badges='<span class="badge-info">📦 '+fmtSize(m.size)+'</span>';
+    if(det.params)badges+='<span class="badge-info badge-params">🧬 Parámetros: '+det.params+'</span>';
+    if(det.quant)badges+='<span class="badge-info badge-quant">⚡ Cuantiz.: '+det.quant+'</span>';
+    return`<div class="card">
+      <div class="card-head"><span class="model-name">${esc(nm)}<span class="tag">:${esc(tg)}</span></span></div>
+      <div class="card-meta" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${badges}</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap"><span>🕐 Modificado: ${fmtDate(m.modified_at)}</span><span>🆔 ${(m.digest||'').slice(0,12)}</span></div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-sm" data-action="chat" data-name="${esc(full)}">💬 Chat</button>
+        <button class="btn btn-sm" data-action="pull" data-name="${esc(full)}">🔄 Actualizar</button>
+        <button class="btn btn-sm btn-d" data-action="delete" data-name="${esc(full)}">🗑 Eliminar</button>
+      </div></div>`;
+  }).join('');
+}
+
+async function delModel(name){
+  const ok=await customConfirm('¿Eliminar "'+name+'"? No se puede deshacer.','Sí, eliminar');
+  if(!ok)return;
+  try{await apiDelete('/api/delete',{name});toast('Eliminado: '+name,'ok');loadInstalled()}
+  catch(e){toast('Error: '+e.message,'er')}
+}
+
+function goChat(name){
+  activeTab='chat';
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector('[data-tab="chat"]').classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pnl-chat').classList.add('active');
+  loadInstalled().then(()=>{
+    document.getElementById('chatModel').value=name;chatModel=name;
+    document.getElementById('sendBtn').disabled=false;document.getElementById('chatInput').focus();
+  }).catch(e=>{toast('Error al cargar modelos: '+e.message,'er')});
+}
+
+// ═══════════════════════════════════════════
+// INSTALL
+// ═══════════════════════════════════════════
+document.getElementById('pullBtn').addEventListener('click',doPull);
+document.getElementById('pullInput').addEventListener('keydown',e=>{if(e.key==='Enter')doPull()});
+document.getElementById('hfPullBtn').addEventListener('click',doHfPull);
+document.getElementById('hfInput').addEventListener('keydown',e=>{if(e.key==='Enter')doHfPull()});
+document.getElementById('ggufLoadBtn').addEventListener('click',doGgufLoad);
+document.getElementById('ggufAutofillBtn').addEventListener('click',()=>{
+  const path=document.getElementById('ggufPath').value.trim();
+  const name=document.getElementById('ggufModelName').value.trim();
+  if(!path){toast('Primero introduce la ruta del GGUF','in');return}
+  const baseName=name||path.split('/').pop().replace('.gguf','').replace(/[^a-zA-Z0-9_-]/g,'-');
+  document.getElementById('ggufModelName').value=baseName+':latest';
+  document.getElementById('ggufModelfile').value='FROM '+path+'\nSYSTEM Eres un asistente útil\nPARAMETER temperature 0.7';
+  toast('Modelfile autocompletado','ok');
+});
+
+function doPull(){
+  const n=document.getElementById('pullInput').value.trim();
+  if(!n){toast('Escribe un nombre','in');return}
+  pullModel(n,'ollama');
+}
+
+function doHfPull(){
+  const raw=document.getElementById('hfInput').value.trim();
+  if(!raw){toast('Introduce un modelo de HuggingFace','in');return}
+  let name=raw;
+  if(!name.includes('huggingface.co')&&!name.includes('hf.co')){
+    name='huggingface.co/'+name;
+  }else if(name.startsWith('hf.co/')){
+    name='huggingface.co/'+name.slice(6);
+  }
+  pullModel(name,'hf');
+}
+
+function doGgufLoad(){
+  const modelName=document.getElementById('ggufModelName').value.trim();
+  const modelfile=document.getElementById('ggufModelfile').value.trim();
+  if(!modelName||!modelfile){toast('Rellena nombre y Modelfile','in');return}
+  if(ggufLoading){toast('Ya hay una carga en curso','in');return}
+  if(isPulling){toast('Espera a que termine la instalación','in');return}
+  ggufLoading=true;document.getElementById('ggufLoadBtn').disabled=true;document.getElementById('pullBtn').disabled=true;document.getElementById('hfPullBtn').disabled=true;
+  const box=document.getElementById('ggufProgressBox');box.classList.add('show');box.style.display='block';
+  const status=document.getElementById('ggufProgressStatus');status.textContent='Creando modelo '+modelName+'...';
+  const bar=document.getElementById('ggufProgressBar');bar.style.width='0%';
+  apiStream('/api/create',{name:modelName,modelfile,stream:true},
+    d=>{status.textContent=d.status||JSON.stringify(d);bar.style.width='100%'},
+    ()=>{status.textContent='✅ '+modelName+' creado';status.style.color='var(--green)';ggufLoading=false;document.getElementById('ggufLoadBtn').disabled=false;document.getElementById('pullBtn').disabled=false;document.getElementById('hfPullBtn').disabled=false;toast('Modelo creado: '+modelName,'ok');loadInstalled()},
+    e=>{status.textContent='❌ '+e.message;status.style.color='var(--red)';ggufLoading=false;document.getElementById('ggufLoadBtn').disabled=false;document.getElementById('pullBtn').disabled=false;document.getElementById('hfPullBtn').disabled=false}
+  );
+}
+
+function pullModel(name,source){
+  return new Promise((resolve,reject)=>{
+    if(isPulling){toast('Ya hay una instalación en curso','in');reject(new Error('Ya hay una instalación en curso'));return}
+    if(ggufLoading){toast('Espera a que termine la carga GGUF','in');reject(new Error('Espera a que termine la carga GGUF'));return}
+    isPulling=true;
+    const isHF=source==='hf';
+    const boxId=isHF?'progressBoxHF':'progressBox';
+    const statusId=isHF?'progressStatusHF':'progressStatus';
+    const barId=isHF?'progressBarHF':'progressBar';
+    document.getElementById('pullBtn').disabled=true;document.getElementById('hfPullBtn').disabled=true;
+    const box=document.getElementById(boxId);box.classList.add('show');
+    const status=document.getElementById(statusId);status.textContent='⬇ Instalando '+name+'...';
+    const bar=document.getElementById(barId);bar.style.width='0%';
+    let lastStatus='',errored=false,hadDownload=false;
+    function reenable(){isPulling=false;document.getElementById('pullBtn').disabled=false;document.getElementById('hfPullBtn').disabled=false}
+    apiStream('/api/pull',{name,stream:true},
+      d=>{
+        if(!isPulling)return;
+        if(d.error){status.textContent='❌ '+d.error;status.style.color='var(--red)';errored=true;reenable();reject(new Error(d.error));return}
+        if(d.status)lastStatus=d.status;
+        if(d.completed!=null&&d.total&&d.total>0){bar.style.width=Math.round(d.completed/d.total*100)+'%';hadDownload=true}
+        status.textContent=(d.status||lastStatus)+(d.total?` (${fmtSize(d.completed||0)}/${fmtSize(d.total)})`:'');
+        status.style.color='var(--muted)';
+      },
+      ()=>{if(errored)return;const st=hadDownload?'updated':'already-current';status.textContent='✅ '+name+' '+(hadDownload?'actualizado':'ya estaba al día');status.style.color='var(--green)';reenable();toast('Instalado: '+name,'ok');loadInstalled();resolve({name,status:st})},
+      e=>{status.textContent='❌ '+e.message;status.style.color='var(--red)';reenable();reject(e)}
+    );
+  });
+}
+
+// ═══════════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════════
+document.getElementById('sendBtn').addEventListener('click',sendMsg);
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}});
+document.getElementById('chatModel').addEventListener('change',e=>{chatModel=e.target.value;document.getElementById('sendBtn').disabled=!chatModel});
+document.getElementById('temp').addEventListener('input',e=>{document.getElementById('tempVal').textContent=e.target.value});
+
+function updateSelects(){
+  updateChatSelect();updateToolSelects();
+  if(document.getElementById('compareChecks'))renderCompareChecks();
+}
+function updateChatSelect(){
+  const s=document.getElementById('chatModel');const cv=s.value;
+  s.innerHTML='<option value="">-- Selecciona modelo --</option>';
+  installed.forEach(m=>{const n=m.name||m.model;s.innerHTML+=`<option value="${esc(n)}"${n===cv?' selected':''}>${esc(n)} (${fmtSize(m.size)})</option>`});
+  if(!cv||!installed.find(m=>(m.name||m.model)===cv)){chatModel='';document.getElementById('sendBtn').disabled=true}
+}
+function updateToolSelects(){
+  ['showModelSelect','embModel','pushModel','genModel'].forEach(id=>{
+    const s=document.getElementById(id);if(!s)return;
+    s.innerHTML='<option value="">-- Modelo --</option>';
+    installed.forEach(m=>{const n=m.name||m.model;s.innerHTML+=`<option value="${esc(n)}">${esc(n)}</option>`});
+  });
+}
+function clearChat(){chatMsgs=[];document.getElementById('chatMsgs').innerHTML='<div class="chat-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".3"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><p>Selecciona un modelo y escribe</p></div>'}
+
+function sendMsg(){
+  if(!chatModel){toast('Selecciona un modelo','in');return}
+  const input=document.getElementById('chatInput');const msg=input.value.trim();if(!msg)return;
+  input.value='';document.getElementById('sendBtn').disabled=true;
+  // Show stop button
+  const stopBtn=document.getElementById('stopBtn');stopBtn.disabled=false;stopBtn.style.display='';
+  // Build messages with role system prompt
+  const roleId=document.getElementById('chatRole').value;
+  let msgs=[...chatMsgs,{role:'user',content:msg}];
+  if(roleId){
+    const role=ROLES.find(r=>r.id===roleId);
+    if(role)msgs=[{role:'system',content:role.prompt},...msgs];
+  }
+  addMsg('user',msg);chatMsgs.push({role:'user',content:msg});
+  const asmEl=addMsg('asm','',true);let full='';
+  abortCtrl=new AbortController();
+  chatStartTime=performance.now();
+  apiStream('/api/chat',{model:chatModel,messages:msgs,stream:true,options:{temperature:parseFloat(document.getElementById('temp').value)}},
+    d=>{
+      if(d.error){asmEl.textContent='❌ '+d.error;asmEl.classList.remove('streaming');finishSend();return}
+      if(d.message?.content){full+=d.message.content;asmEl.textContent=full}
+      if(d.done){
+        asmEl.classList.remove('streaming');
+        if(full)chatMsgs.push({role:'assistant',content:full});
+        const dur=((performance.now()-chatStartTime)/1000).toFixed(1);
+        const meta=document.createElement('div');meta.className='chat-meta';meta.textContent='⏱ '+dur+'s · '+((d.eval_count||0)+' tokens · '+(d.eval_duration?((d.eval_duration/1e9).toFixed(1)+'s'):''));
+        asmEl.appendChild(meta);
+        finishSend();scrollChat();
+      }
+    },
+    ()=>{
+      asmEl.classList.remove('streaming');if(full)chatMsgs.push({role:'assistant',content:full});
+      const dur=((performance.now()-chatStartTime)/1000).toFixed(1);
+      const meta=document.createElement('div');meta.className='chat-meta';meta.textContent='⏱ '+dur+'s';
+      asmEl.appendChild(meta);
+      finishSend();scrollChat();
+    },
+    e=>{
+      if(e.name==='AbortError'){asmEl.textContent=full||'(detenido)';asmEl.classList.remove('streaming');if(full)chatMsgs.push({role:'assistant',content:full})}
+      else{asmEl.textContent='❌ '+e.message;asmEl.classList.remove('streaming')}
+      finishSend();
+    },
+    abortCtrl.signal
+  );
+  scrollChat();
+}
+function finishSend(){
+  abortCtrl=null;
+  const stopBtn=document.getElementById('stopBtn');stopBtn.disabled=true;stopBtn.style.display='none';
+  document.getElementById('sendBtn').disabled=false;
+}
+function addMsg(role,content,streaming){
+  const el=document.getElementById('chatMsgs');
+  const emp=el.querySelector('.chat-empty');if(emp)emp.remove();
+  const d=document.createElement('div');d.className='msg '+(role==='user'?'user':'asm')+(streaming?' streaming':'');
+  d.textContent=content;el.appendChild(d);scrollChat();return d;
+}
+function scrollChat(){const e=document.getElementById('chatMsgs');setTimeout(()=>e.scrollTop=e.scrollHeight,50)}
+
+// ═══════════════════════════════════════════
+// ACTIVE MODELS
+// ═══════════════════════════════════════════
+async function loadActive(){
+  const el=document.getElementById('activeList');
+  try{
+    const d=await apiGet('/api/ps');const models=d.models||[];
+    if(!models.length){el.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">No hay modelos activos</td></tr>';return}
+    el.innerHTML=models.map(m=>{
+      const n=m.name||m.model||'?';const ex=m.expires_at?timeAgo(m.expires_at):(m.expires_in?m.expires_in+'s':'—');
+      const det=parseModelDetails(n);
+      const params=det.params||'—';
+      return`<tr><td><span class="dot live"></span><span class="model-tag">${esc(n)}</span></td><td><code>${esc((m.digest||m.id||'').slice(0,12))}</code></td><td>${fmtSize(m.size||m.size_vram)}</td><td>${fmtSize(m.size_vram||0)}</td><td><span class="badge-info badge-params">${params}</span></td><td>${ex}</td><td><button class="btn btn-sm btn-d" data-action="stop" data-name="${esc(n)}">⏹ Parar</button></td></tr>`;
+    }).join('');
+  }catch(e){el.innerHTML=`<tr><td colspan="7" style="color:var(--red);text-align:center">Error: ${esc(e.message)}</td></tr>`}
+}
+async function stopModel(name){
+  // Try native /api/stop first (available in Ollama 0.5+), fallback to keep_alive trick
+  try{
+    await apiPost('/api/stop',{model:name});
+    toast('Detenido: '+name,'ok');loadActive();
+  }catch(e){
+    try{
+      await apiPost('/api/generate',{model:name,keep_alive:0});
+      toast('Detenido: '+name,'ok');loadActive();
+    }catch(e2){toast('Error al detener: '+e2.message,'er')}
+  }
+}
+
+// ═══════════════════════════════════════════
+// TOOLS
+// ═══════════════════════════════════════════
+async function showModelInfo(){
+  const n=document.getElementById('showModelSelect').value;
+  if(!n){toast('Selecciona un modelo','in');return}
+  const el=document.getElementById('showModelInfo');
+  try{const d=await apiPost('/api/show',{name:n});el.textContent=JSON.stringify(d,null,2)}
+  catch(e){el.textContent='Error: '+e.message}
+}
+async function copyModel(){
+  const src=document.getElementById('copySrc').value.trim();
+  const dst=document.getElementById('copyDst').value.trim();
+  if(!src||!dst){toast('Rellena ambos campos','in');return}
+  try{await apiPost('/api/copy',{source:src,destination:dst});toast('Copiado: '+src+' → '+dst,'ok');loadInstalled()}
+  catch(e){toast('Error: '+e.message,'er')}
+}
+async function getEmbeddings(){
+  const model=document.getElementById('embModel').value;
+  const prompt=document.getElementById('embText').value.trim();
+  if(!model||!prompt){toast('Rellena modelo y texto','in');return}
+  const el=document.getElementById('embResult');
+  try{const d=await apiPost('/api/embeddings',{model,prompt});
+    const emb=d.embedding||[];el.textContent='['+emb.slice(0,8).map(v=>v.toFixed(4)).join(', ')+(emb.length>8?', ...':'')+'] ('+emb.length+' valores)';
+  }catch(e){el.textContent='Error: '+e.message}
+}
+async function createModel(){
+  const name=document.getElementById('createName').value.trim();
+  const modelfile=document.getElementById('createModelfile').value.trim();
+  if(!name||!modelfile){toast('Rellena nombre y Modelfile','in');return}
+  if(isPulling||ggufLoading){toast('Espera a que termine la operación en curso','in');return}
+  const el=document.getElementById('createResult');el.textContent='Creando...';
+  try{apiStream('/api/create',{name,modelfile,stream:true},
+    d=>{el.textContent=d.status||JSON.stringify(d)},
+    ()=>{el.textContent='✅ Modelo '+name+' creado';toast('Modelo creado: '+name,'ok');loadInstalled()},
+    e=>{el.textContent='Error: '+e.message}
+  );}catch(e){el.textContent='Error: '+e.message}
+}
+async function pushModel(){
+  const name=document.getElementById('pushModel').value;
+  const dest=document.getElementById('pushDest').value.trim();
+  if(!name){toast('Selecciona un modelo origen','in');return}
+  if(!dest){toast('Introduce el destino','in');return}
+  if(isPulling||ggufLoading){toast('Espera a que termine la operación en curso','in');return}
+  const el=document.getElementById('pushResult');el.textContent='Publicando...';
+  try{apiStream('/api/push',{name,destination:dest,insecure:false,stream:true},
+    d=>{el.textContent=d.status||JSON.stringify(d)},
+    ()=>{el.textContent='✅ Publicado: '+dest;toast('Modelo publicado: '+dest,'ok')},
+    e=>{el.textContent='Error: '+e.message}
+  );}catch(e){el.textContent='Error: '+e.message}
+}
+async function generateCompletion(){
+  const model=document.getElementById('genModel').value;
+  const prompt=document.getElementById('genPrompt').value.trim();
+  if(!model||!prompt){toast('Selecciona un modelo y escribe un prompt','in');return}
+  const el=document.getElementById('genResult');el.textContent='';
+  const btn=document.getElementById('genBtn');btn.disabled=true;
+  const box=document.getElementById('genProgressBox');box.classList.add('show');
+  const status=document.getElementById('genProgressStatus');status.textContent='Generando...';
+  let full='';
+  apiStream('/api/generate',{model,prompt,stream:true,options:{temperature:0.7}},
+    d=>{
+      if(d.error){el.textContent='❌ '+d.error;status.textContent='Error';btn.disabled=false;return}
+      if(d.response){full+=d.response;el.textContent=full}
+      if(d.done){status.textContent='✅ Completado ('+(d.eval_count||0)+' tokens)';btn.disabled=false}
+    },
+    ()=>{status.textContent='✅ Completado';btn.disabled=false},
+    e=>{el.textContent='❌ '+e.message;status.textContent='Error';btn.disabled=false}
+  );
+}
+
+async function refreshDashboard(){
+  // Status dot + text
+  const dot=document.getElementById('dashDot');
+  const st=document.getElementById('dashStatus');
+  const sv=document.getElementById('dashServer');
+  const vr=document.getElementById('dashVersion');
+  sv.textContent=OLLAMA;
+  try{
+    const r=await fetch(apiUrl('/api/tags'));
+    if(r.ok){
+      dot.className='dot live';st.textContent='Conectado';
+      // Get version
+      try{
+        const vd=await apiGet('/api/version');
+        vr.textContent=vd.version||'?';
+      }catch{ vr.textContent='?' }
+      // Installed count + disk used
+      const td=await r.json();
+      const models=td.models||[];
+      document.getElementById('dashInstalledCount').textContent=models.length;
+      const totalSize=models.reduce((sum,m)=>sum+(m.size||0),0);
+      document.getElementById('dashDiskUsed').textContent=fmtSize(totalSize);
+      // Chats count
+      document.getElementById('dashChatsCount').textContent=CHATS.length;
+      document.getElementById('dashRolesCount').textContent=ROLES.length;
+      // Active count
+      try{
+        const ad=await apiGet('/api/ps');
+        const active=ad.models||[];
+        document.getElementById('dashActiveCount').textContent=active.length;
+        const al=document.getElementById('dashActiveList');
+        if(!active.length){
+          al.innerHTML='<span style="color:var(--muted)">No hay modelos activos. Inicia una conversación en Chat para cargar uno.</span>';
+        }else{
+          al.innerHTML=active.map(m=>{
+            const n=m.name||m.model||'?';
+            const vr=m.size_vram?fmtSize(m.size_vram):'';
+            return`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)"><span class="dot live"></span><span class="model-tag">${esc(n)}</span>${vr?`<span style="font-size:11px;color:var(--muted)">VRAM: ${vr}</span>`:''}</div>`;
+          }).join('');
+        }
+      }catch{
+        document.getElementById('dashActiveCount').textContent='?';
+      }
+    }else{
+      dot.className='dot idle';st.textContent='Error HTTP '+r.status;
+    }
+  }catch(e){
+    dot.className='dot idle';st.textContent='Desconectado';
+    vr.textContent='--';
+    document.getElementById('dashInstalledCount').textContent='--';
+    document.getElementById('dashActiveCount').textContent='--';
+  }
+}
+
+function updateModel(n){
+  // Switch to install tab so user sees progress
+  activeTab='install';
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector('[data-tab="install"]').classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pnl-install').classList.add('active');
+  pullModel(n,'ollama');
+}
+
+async function updateAllModels(){
+  if(!installed.length){toast('No hay modelos instalados','in');return}
+  if(isPulling){toast('Ya hay una actualización en curso','in');return}
+  if(ggufLoading){toast('Espera a que termine la carga GGUF','in');return}
+  // Switch to install tab
+  activeTab='install';
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector('[data-tab="install"]').classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pnl-install').classList.add('active');
+  // Disable buttons during batch
+  const allBtn=document.getElementById('updateAllBtn');
+  if(allBtn)allBtn.disabled=true;
+  const updated=[],current=[],fail=[];
+  for(const m of installed){
+    const name=m.name||m.model;
+    if(!name)continue;
+    try{
+      const result=await pullModel(name,'ollama');
+      if(result&&result.status==='updated')updated.push(name);
+      else current.push(name);
+    }catch(e){
+      fail.push({name,error:e.message});
+    }
+  }
+  if(allBtn)allBtn.disabled=false;
+  // Show inline summary below the Ollama install card
+  const sum=document.getElementById('updateSummary');
+  if(sum){
+    let html='<strong>📋 Resumen de actualización:</strong><br>';
+    if(updated.length)html+='<span style="color:var(--green)">✅ Actualizados ('+updated.length+'):</span> '+updated.map(esc).join(', ')+'<br>';
+    if(current.length)html+='<span style="color:var(--accent)">🔵 Ya al día ('+current.length+'):</span> '+current.map(esc).join(', ')+'<br>';
+    if(fail.length)html+='<span style="color:var(--red)">❌ Fallos ('+fail.length+'):</span> '+fail.map(f=>esc(f.name)).join(', ')+'<br>';
+    sum.innerHTML=html;sum.style.display='block';
+  }
+  let msg='';
+  if(updated.length)msg+='✅ Actualizados ('+updated.length+'): '+updated.join(', ');
+  if(current.length)msg+=(msg?' | ':'')+'🔵 Al día ('+current.length+'): '+current.join(', ');
+  if(fail.length)msg+=(msg?' | ':'')+'❌ Fallos ('+fail.length+'): '+fail.map(f=>f.name).join(', ');
+  if(!msg)msg='No se pudo actualizar ningún modelo';
+  toast(msg,updated.length&&!fail.length?'ok':fail.length&&!updated.length?'er':'in');
+  loadInstalled();
+}
+
+// ═══════════════════════════════════════════
+// THEME TOGGLE
+// ═══════════════════════════════════════════
+function toggleTheme(){
+  document.body.classList.toggle('light');
+  localStorage.setItem('ollama_theme',document.body.classList.contains('light')?'light':'dark');
+}
+
+// ═══════════════════════════════════════════
+// ROLES
+// ═══════════════════════════════════════════
+function saveRoles(){localStorage.setItem('ollama_roles',JSON.stringify(ROLES));renderRoles();updateChatRoleSelect()}
+function renderRoles(){
+  const el=document.getElementById('rolesList');
+  if(!ROLES.length){el.innerHTML='<div class="loading">No hay roles. Crea uno con "+ Nuevo Rol".</div>';return}
+  el.innerHTML=ROLES.map((r,i)=>`<div class="card">
+    <div class="card-head"><span class="model-name">${esc(r.name)}</span></div>
+    <div class="card-meta" style="flex-direction:column;align-items:flex-start;gap:4px">
+      <span style="font-size:12px;color:var(--muted)">${esc(r.desc||'Sin descripción')}</span>
+      <pre style="font-size:10px;color:var(--muted);max-height:80px;overflow-y:auto;white-space:pre-wrap">${esc(r.prompt||'')}</pre>
+    </div>
+    <div class="card-actions">
+      <button class="btn btn-sm" onclick="editRole(${i})">✏️ Editar</button>
+      <button class="btn btn-sm btn-d" onclick="deleteRole(${i})">🗑 Eliminar</button>
+    </div></div>`).join('');
+}
+function editRole(idx){
+  const modal=document.getElementById('roleModal');
+  document.getElementById('rId').value=idx!=null?idx:-1;
+  if(idx!=null){
+    const r=ROLES[idx];
+    document.getElementById('roleModalTitle').textContent='Editar Rol';
+    document.getElementById('rName').value=r.name||'';
+    document.getElementById('rDesc').value=r.desc||'';
+    document.getElementById('rPrompt').value=r.prompt||'';
+  }else{
+    document.getElementById('roleModalTitle').textContent='Nuevo Rol';
+    document.getElementById('rName').value='';
+    document.getElementById('rDesc').value='';
+    document.getElementById('rPrompt').value='';
+  }
+  modal.classList.add('show');
+}
+function closeRoleModal(){document.getElementById('roleModal').classList.remove('show')}
+function saveRole(){
+  const idx=parseInt(document.getElementById('rId').value);
+  const name=document.getElementById('rName').value.trim();
+  const desc=document.getElementById('rDesc').value.trim();
+  const prompt=document.getElementById('rPrompt').value.trim();
+  if(!name||!prompt){toast('Nombre y prompt son obligatorios','er');return}
+  const role={id:Date.now().toString(36),name,desc,prompt};
+  if(idx>=0){role.id=ROLES[idx].id;ROLES[idx]=role}
+  else ROLES.push(role);
+  saveRoles();closeRoleModal();toast('Rol guardado: '+name,'ok');
+}
+function deleteRole(idx){
+  const name=ROLES[idx].name;
+  ROLES.splice(idx,1);saveRoles();toast('Rol eliminado: '+name,'ok');
+}
+function updateChatRoleSelect(){
+  const s=document.getElementById('chatRole');if(!s)return;
+  const cv=s.value;
+  s.innerHTML='<option value="">-- Sin rol --</option>';
+  ROLES.forEach(r=>{s.innerHTML+=`<option value="${r.id}"${r.id===cv?' selected':''}>${esc(r.name)}</option>`});
+}
+// Wire save button
+document.getElementById('btnRoleSave').addEventListener('click',saveRole);
+document.getElementById('roleModal').addEventListener('click',function(e){if(e.target===this)closeRoleModal()});
+
+// ═══════════════════════════════════════════
+// CHAT ENHANCEMENTS
+// ═══════════════════════════════════════════
+function saveChat(){
+  if(!chatMsgs.length){toast('No hay conversación que guardar','in');return}
+  const name=chatModel||'chat';
+  CHATS.push({id:Date.now(),name,model:chatModel,role:document.getElementById('chatRole').value,date:new Date().toISOString(),messages:[...chatMsgs]});
+  localStorage.setItem('ollama_chats',JSON.stringify(CHATS));
+  toast('Chat guardado: '+name,'ok');
+}
+function openChatsModal(){
+  const el=document.getElementById('chatsList');
+  if(!CHATS.length){el.innerHTML='<div style="text-align:center;color:var(--muted);padding:16px">No hay chats guardados</div>'}
+  else{
+    el.innerHTML=CHATS.map((c,i)=>`<div class="card" style="cursor:pointer"><div class="card-head"><span class="model-name">${esc(c.name||'chat')}</span><span style="font-size:10px;color:var(--muted)">${esc(c.model||'?')}</span></div><div class="card-meta" style="justify-content:space-between"><span style="font-size:11px">${c.date?new Date(c.date).toLocaleString():''} · ${c.messages?.length||0} msgs</span></div><div class="card-actions"><button class="btn btn-sm" onclick="loadChat(${i})">📂 Cargar</button><button class="btn btn-sm btn-d" onclick="deleteChat(${i})">🗑</button></div></div>`).join('');
+  }
+  document.getElementById('chatsModal').classList.add('show');
+}
+function closeChatsModal(){document.getElementById('chatsModal').classList.remove('show')}
+function loadChat(idx){
+  const c=CHATS[idx];
+  chatMsgs=[...c.messages];chatModel=c.model||'';
+  document.getElementById('chatModel').value=chatModel;
+  if(c.role)document.getElementById('chatRole').value=c.role;
+  document.getElementById('sendBtn').disabled=!chatModel;
+  renderChatMsgs();closeChatsModal();
+  toast('Chat cargado: '+(c.name||'chat'),'ok');
+}
+function deleteChat(idx){CHATS.splice(idx,1);localStorage.setItem('ollama_chats',JSON.stringify(CHATS));openChatsModal()}
+function deleteAllChats(){CHATS=[];localStorage.setItem('ollama_chats','[]');closeChatsModal();toast('Todos los chats eliminados','ok')}
+function renderChatMsgs(){
+  const el=document.getElementById('chatMsgs');
+  el.innerHTML='';
+  chatMsgs.forEach(m=>{addMsg(m.role,m.content)});
+  if(!chatMsgs.length)el.innerHTML='<div class="chat-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".3"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><p>Selecciona un modelo y escribe</p></div>';
+}
+function exportChat(){
+  if(!chatMsgs.length){toast('No hay conversación que exportar','in');return}
+  let md='# Chat: '+(chatModel||'?')+'\n\n> '+new Date().toISOString()+'\n\n';
+  chatMsgs.forEach(m=>{md+='**'+m.role+'**: '+m.content+'\n\n'});
+  const blob=new Blob([md],{type:'text/markdown'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='chat-'+(chatModel||'ollama').replace(/[:\/]/g,'-')+'.md';a.click();
+  toast('Chat exportado','ok');
+}
+function stopChat(){
+  if(abortCtrl){abortCtrl.abort();abortCtrl=null}
+  document.getElementById('stopBtn').disabled=true;document.getElementById('stopBtn').style.display='none';
+  document.getElementById('sendBtn').disabled=false;
+}
+// Wire modals
+document.getElementById('chatsModal').addEventListener('click',function(e){if(e.target===this)closeChatsModal()});
+
+// ═══════════════════════════════════════════
+// DOWNLOAD QUEUE
+// ═══════════════════════════════════════════
+function addToQueue(){
+  const raw=document.getElementById('multiPullInput').value.trim();
+  if(!raw){toast('Escribe modelos separados por coma','in');return}
+  const names=raw.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!names.length)return;
+  names.forEach(n=>{queue.push({name:n,status:'pending'})});
+  document.getElementById('multiPullInput').value='';
+  renderQueue();
+  if(!isQueueRunning)processQueue();
+  toast(names.length+' modelo(s) encolados','ok');
+}
+function renderQueue(){
+  const el=document.getElementById('queueList');
+  if(!queue.length){el.innerHTML='';return}
+  el.innerHTML=queue.map((q,i)=>`<div class="queue-item"><span>${esc(q.name)}</span><span class="q-status q-${q.status==='pending'?'pending':q.status==='running'?'running':q.status==='done'?'done':'error'}">${q.status==='pending'?'⏳ Pendiente':q.status==='running'?'🔄 Descargando':q.status==='done'?'✅':q.status==='error'?'❌ '+esc(q.error||''):''}</span></div>`).join('');
+}
+async function processQueue(){
+  if(isQueueRunning)return;
+  isQueueRunning=true;
+  while(queue.length){
+    const item=queue.find(q=>q.status==='pending');
+    if(!item)break;
+    item.status='running';renderQueue();
+    try{
+      await pullModel(item.name,'ollama');
+      item.status='done';
+    }catch(e){
+      item.status='error';item.error=e.message;
+    }
+    renderQueue();
+  }
+  isQueueRunning=false;
+  const ok=queue.filter(q=>q.status==='done').length;
+  const er=queue.filter(q=>q.status==='error').length;
+  if(ok||er){toast('Cola completada: '+ok+' ✅ / '+er+' ❌',er?'in':'ok');queue=[];renderQueue()}
+}
+
+// ═══════════════════════════════════════════
+// COMPARE MODELS
+// ═══════════════════════════════════════════
+function renderCompareChecks(){
+  const el=document.getElementById('compareChecks');
+  if(!installed.length){el.innerHTML='<span style="color:var(--muted)">No hay modelos</span>';return}
+  const sorted=[...installed].sort((a,b)=>(a.name||a.model||'').localeCompare(b.name||b.model||''));
+  el.innerHTML=sorted.map(m=>{
+    const n=m.name||m.model;
+    return`<label style="font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);background:var(--bg);padding:5px 8px;border-radius:var(--rad-sm);border:1px solid var(--border)"><input type="checkbox" value="${esc(n)}" class="cmp-chk"> ${esc(n)}</label>`;
+  }).join('');
+}
+async function runCompare(){
+  const checks=document.querySelectorAll('.cmp-chk:checked');
+  const prompt=document.getElementById('comparePrompt').value.trim();
+  if(!checks.length){toast('Selecciona al menos un modelo','in');return}
+  if(!prompt){toast('Escribe un prompt','in');return}
+  const el=document.getElementById('compareResults');
+  el.innerHTML='<div class="loading"><span class="spinner"></span>Comparando...</div>';
+  document.getElementById('compareBtn').disabled=true;
+  const results=await Promise.all(Array.from(checks).map(async chk=>{
+    const model=chk.value;
+    const t0=performance.now();
+    try{
+      const d=await apiPost('/api/generate',{model,prompt,stream:false});
+      const t=((performance.now()-t0)/1000).toFixed(1);
+      return{model,response:d.response||'(vacío)',time:t,tokens:d.eval_count||0,ok:true};
+    }catch(e){
+      const t=((performance.now()-t0)/1000).toFixed(1);
+      return{model,response:e.message,time:t,tokens:0,ok:false};
+    }
+  }));
+  el.innerHTML=results.map(r=>`<div class="compare-result" style="${r.ok?'':'border-color:var(--red)'}">
+    <h4>${esc(r.model)}</h4>
+    <div class="c-time">⏱ ${r.time}s · ${r.tokens} tokens</div>
+    <pre>${esc(r.response)}</pre>
+  </div>`).join('');
+  document.getElementById('compareBtn').disabled=false;
+}
+
+// ═══════════════════════════════════════════
+// CUSTOM CONFIRM MODAL
+// ═══════════════════════════════════════════
+let confirmResolve = null;
+function customConfirm(msg,yesText){
+  return new Promise(resolve=>{
+    confirmResolve = resolve;
+    document.getElementById('confirmMsg').textContent=msg;
+    document.getElementById('btnConfYes').textContent=yesText||'Sí, eliminar';
+    document.getElementById('confirmModal').classList.add('show');
+    function cleanup(val){
+      document.getElementById('confirmModal').classList.remove('show');
+      document.getElementById('btnConfYes').removeEventListener('click',onYes);
+      document.getElementById('btnConfNo').removeEventListener('click',onNo);
+      confirmResolve = null;
+      resolve(val);
+    }
+    function onYes(){cleanup(true)}function onNo(){cleanup(false)}
+    document.getElementById('btnConfYes').addEventListener('click',onYes);
+    document.getElementById('btnConfNo').addEventListener('click',onNo);
+  });
+}
+document.getElementById('confirmModal').addEventListener('click',function(e){
+  if(e.target===this){
+    if(confirmResolve){confirmResolve(false);confirmResolve=null}
+    this.classList.remove('show');
+  }
+});
+
+// ═══════════════════════════════════════════
+// CONFIG IMPORT/EXPORT
+// ═══════════════════════════════════════════
+function openConfigModal(){document.getElementById('configModal').classList.add('show')}
+function closeConfigModal(){document.getElementById('configModal').classList.remove('show')}
+function exportConfig(){
+  const config={servers:SERVERS,activeServer:currentServerIdx,roles:ROLES,chats:CHATS,theme:localStorage.getItem('ollama_theme')||'dark'};
+  const blob=new Blob([JSON.stringify(config,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ollama-dashboard-config.json';a.click();
+  toast('Configuración exportada','ok');
+}
+function importConfig(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const config=JSON.parse(ev.target.result);
+      if(config.servers){SERVERS=config.servers;currentServerIdx=config.activeServer||0;saveServers();refreshServerUI()}
+      if(config.roles){ROLES=config.roles;saveRoles()}
+      if(config.chats){CHATS=config.chats;localStorage.setItem('ollama_chats',JSON.stringify(CHATS))}
+      if(config.theme){document.body.className=config.theme==='light'?'light':'';localStorage.setItem('ollama_theme',config.theme)}
+      checkStatus();loadInstalled();loadActive();refreshDashboard();renderRoles();updateChatRoleSelect();
+      toast('Configuración importada','ok');closeConfigModal();
+    }catch(ex){toast('Error al parsear JSON: '+ex.message,'er')}
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+document.getElementById('configModal').addEventListener('click',function(e){if(e.target===this)closeConfigModal()});
+
+
+
+// ═══════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ═══════════════════════════════════════════
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    document.querySelectorAll('.modal-overlay.show').forEach(m=>m.classList.remove('show'));
+    return;
+  }
+  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();toggleTheme();return}
+  if(e.ctrlKey&&e.key==='Enter'){
+    if(document.activeElement===document.getElementById('chatInput')){e.preventDefault();sendMsg();return}
+  }
+  if(e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey&&e.key>='1'&&e.key<='9'){
+    e.preventDefault();
+    const tabs=document.querySelectorAll('.tab');
+    const idx=parseInt(e.key)-1;
+    if(idx<tabs.length)tabs[idx].click();
+  }
+});
+
+// Event delegation: catch all data-action button clicks
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-action]');if(!btn)return;
+  const action=btn.dataset.action;const name=btn.dataset.name;
+  if(action==='chat')goChat(name);
+  else if(action==='delete')delModel(name);
+  else if(action==='pull')updateModel(name);
+  else if(action==='stop')stopModel(name);
+});
+
+
+// Globals (for inline onclick in HTML)
+window.pullModel=pullModel;
+
+// ═══════════════════════════════════════════
+// GGUF UPLOAD FROM PC
+// ═══════════════════════════════════════════
+function onGgufFileSelected(){
+  const f=document.getElementById('ggufFileInput').files[0];
+  document.getElementById('ggufUploadBtn').disabled=!f;
+  if(f){
+    const sizeText=f.size>200*1024*1024?'⚠️ +200MB, puede fallar':fmtSize(f.size);
+    document.getElementById('uploadProgressStatus').textContent='Archivo: '+f.name+' ('+sizeText+')';
+    document.getElementById('uploadProgressStatus').style.color='var(--muted)';
+    document.getElementById('uploadProgressBar').style.width='0%';
+  }
+}
+async function calcSha256(file){
+  const buf=await file.arrayBuffer();
+  const hash=await crypto.subtle.digest('SHA-256',buf);
+  const arr=Array.from(new Uint8Array(hash));
+  return 'sha256:'+arr.map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function uploadGguf(){
+  const fileInput=document.getElementById('ggufFileInput');
+  const file=fileInput.files[0];
+  const modelName=document.getElementById('uploadModelName').value.trim();
+  if(!file){toast('Selecciona un archivo .gguf','in');return}
+  if(!modelName){toast('Introduce un nombre para el modelo','in');return}
+  if(isPulling||ggufLoading){toast('Espera a que termine la operación en curso','in');return}
+  ggufLoading=true;const btn=document.getElementById('ggufUploadBtn');btn.disabled=true;document.getElementById('ggufLoadBtn').disabled=true;
+  const box=document.getElementById('uploadProgressBox');box.classList.add('show');box.style.display='block';
+  const status=document.getElementById('uploadProgressStatus');
+  const bar=document.getElementById('uploadProgressBar');
+  try{
+    status.textContent='Calculando SHA256...';status.style.color='var(--muted)';bar.style.width='10%';
+    const digest=await calcSha256(file);
+    status.textContent='SHA256: '+digest.slice(0,20)+'...';bar.style.width='20%';
+    // Check if blob already exists
+    let blobExists=false;
+    try{
+      const headRes=await fetch(apiUrl('/api/blobs/'+digest),{method:'HEAD'});
+      blobExists=headRes.ok;
+    }catch(e){}
+    if(blobExists){
+      status.textContent='✅ Blob ya existe en el servidor. Creando modelo...';bar.style.width='60%';
+    }else{
+      status.textContent='Subiendo blob ('+fmtSize(file.size)+')...';bar.style.width='25%';
+      const upRes=await fetch(apiUrl('/api/blobs/'+digest),{method:'POST',body:file});
+      if(!upRes.ok){throw new Error('HTTP '+upRes.status+' al subir blob')}
+      status.textContent='✅ Blob subido. Creando modelo...';bar.style.width='60%';
+    }
+    // Create model from blob
+    const modelfile='FROM @'+digest+'\n';
+    status.textContent='Creando modelo '+modelName+'...';bar.style.width='70%';
+    let createDone=false,createErr=null;
+    await new Promise((resolve,reject)=>{
+      apiStream('/api/create',{name:modelName,modelfile,stream:true},
+        d=>{if(d.status)status.textContent=d.status;bar.style.width='85%';if(d.done||d.status==='success'){createDone=true;resolve()}},
+        ()=>{createDone=true;resolve()},
+        e=>{createErr=e;reject(e)}
+      );
+    });
+    status.textContent='✅ Modelo '+modelName+' creado desde GGUF';status.style.color='var(--green)';
+    bar.style.width='100%';toast('Modelo subido y creado: '+modelName,'ok');
+    loadInstalled();
+  }catch(e){
+    status.textContent='❌ '+e.message;status.style.color='var(--red)';
+    toast('Error: '+e.message,'er');
+  }finally{
+    ggufLoading=false;btn.disabled=false;document.getElementById('ggufLoadBtn').disabled=false;
+    fileInput.value='';document.getElementById('uploadModelName').value='';
+  }
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+// Restore theme
+if(localStorage.getItem('ollama_theme')==='light')document.body.classList.add('light');
+renderRoles();updateChatRoleSelect();
+checkStatus();refreshDashboard();loadInstalled();loadActive();
+setInterval(checkStatus,30000);
+setInterval(()=>{if(activeTab==='dashboard')refreshDashboard()},15000);
+setInterval(()=>{if(activeTab==='active')loadActive()},10000);
+setInterval(()=>{if(activeTab==='installed')loadInstalled()},30000);
+</script>
+</body>
+</html>
